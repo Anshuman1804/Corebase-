@@ -1,0 +1,14 @@
+{
+  "title": "Corebase · Platform Overview",
+  "uid": "orbit-overview",
+  "panels": [
+    { "title": "Gateway RPS",          "type": "timeseries", "targets": [{ "expr": "sum(rate(http_requests_total[1m]))" }] },
+    { "title": "P99 Latency",          "type": "timeseries", "targets": [{ "expr": "histogram_quantile(0.99, sum by (service,le) (rate(http_request_duration_seconds_bucket[5m])))" }] },
+    { "title": "Error Rate",           "type": "timeseries", "targets": [{ "expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m]))" }] },
+    { "title": "Pods per Service",     "type": "stat",       "targets": [{ "expr": "count by (service) (kube_pod_info)" }] },
+    { "title": "HPA Current/Max",      "type": "stat",       "targets": [{ "expr": "kube_horizontalpodautoscaler_status_current_replicas / kube_horizontalpodautoscaler_spec_max_replicas" }] },
+    { "title": "Canary Traffic Split", "type": "piechart",   "targets": [{ "expr": "sum by (version) (rate(http_requests_total[5m]))" }] },
+    { "title": "CPU per Pod",          "type": "timeseries", "targets": [{ "expr": "sum by (service) (rate(container_cpu_usage_seconds_total[5m]))" }] },
+    { "title": "Memory (Mi)",          "type": "timeseries", "targets": [{ "expr": "sum by (service) (container_memory_working_set_bytes) / 1024 / 1024" }] }
+  ]
+}

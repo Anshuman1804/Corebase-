@@ -1,0 +1,47 @@
+global:
+  registry: registry.corebase.io
+  imagePullPolicy: IfNotPresent
+  environment: prod
+
+services:
+  auth:
+    replicas: 5
+    image: auth
+    tag: v1.0.0
+    resources:
+      requests: { cpu: 200m, memory: 256Mi }
+      limits:   { cpu: 1000m, memory: 1Gi }
+    hpa: { min: 3, max: 20, cpu: 70 }
+  user:
+    replicas: 5
+    image: user
+    tag: v1.0.0
+    resources:
+      requests: { cpu: 200m, memory: 256Mi }
+      limits:   { cpu: 1000m, memory: 1Gi }
+    hpa: { min: 3, max: 20, cpu: 70 }
+  payments:
+    replicas: 6
+    image: payments
+    tag: v1.0.0
+    resources:
+      requests: { cpu: 300m, memory: 512Mi }
+      limits:   { cpu: 2000m, memory: 2Gi }
+    hpa: { min: 4, max: 30, cpu: 60 }
+  notifications:
+    replicas: 4
+    image: notifications
+    tag: v1.0.0
+    hpa: { min: 2, max: 10, cpu: 70 }
+
+prometheus: { enabled: true }
+grafana:    { enabled: true, adminPassword: ~ }
+loki:       { enabled: true }
+
+ingress:
+  enabled: true
+  host: api.corebase.io
+  tls: true
+
+featureFlags:
+  unleashUrl: https://unleash.corebase.io/api

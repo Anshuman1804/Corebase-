@@ -1,0 +1,44 @@
+route:
+  receiver: default
+  group_by: [alertname, service, severity]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: pagerduty
+      continue: true
+    - matchers: [severity="critical"]
+      receiver: slack-oncall
+    - matchers: [severity="warning"]
+      receiver: slack-alerts
+    - matchers: [alertname="PipelineFailed"]
+      receiver: email-platform
+
+receivers:
+  - name: default
+    slack_configs:
+      - channel: "#sre-alerts"
+        api_url: { file: /etc/alertmanager/slack_url }
+
+  - name: slack-oncall
+    slack_configs:
+      - channel: "#sre-oncall"
+        api_url: { file: /etc/alertmanager/slack_url }
+        title: '{{ .CommonLabels.alertname }} — {{ .CommonLabels.service }}'
+        text:  '{{ range .Alerts }}{{ .Annotations.summary }}\nRunbook: {{ .Annotations.runbook }}{{ end }}'
+
+  - name: slack-alerts
+    slack_configs:
+      - channel: "#sre-alerts"
+        api_url: { file: /etc/alertmanager/slack_url }
+
+  - name: pagerduty
+    pagerduty_configs:
+      - service_key: { file: /etc/alertmanager/pd_key }
+
+  - name: email-platform
+    email_configs:
+      - to: platform@corebase.io
+        from: alerts@corebase.io
+        smarthost: smtp.sendgrid.net:587

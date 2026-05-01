@@ -1,0 +1,16 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: auth-latency
+  namespace: corebase
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces: [corebase]
+    labelSelectors: { app: auth }
+  delay:
+    latency: "200ms"
+    correlation: "25"
+    jitter: "50ms"
+  duration: "5m"

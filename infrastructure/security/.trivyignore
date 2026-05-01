@@ -1,0 +1,3 @@
+# Vulnerabilities we accept until upstream provides a fix (with justifications).
+CVE-2023-45853   # zlib — not reachable in distroless base, upstream fix pending
+CVE-2024-28176   # jose — only affects JWE (unused), removing dependency in v1.2

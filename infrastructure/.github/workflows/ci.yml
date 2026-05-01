@@ -1,0 +1,168 @@
+name: CI/CD
+on:
+  push:
+    branches: [main, develop, "release/**"]
+  pull_request:
+
+env:
+  REGISTRY: registry.corebase.io
+  AWS_REGION: us-east-1
+
+jobs:
+  # ── 1. BUILD ───────────────────────────────────────────────
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [auth, user, payments, notifications]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r services/${{ matrix.service }}/requirements.txt
+      - run: python -m compileall services/${{ matrix.service }}
+
+  # ── 2. TEST ────────────────────────────────────────────────
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [auth, user, payments, notifications]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r services/${{ matrix.service }}/requirements.txt pytest pytest-cov
+      - run: pytest services/${{ matrix.service }}/tests --cov --cov-fail-under=80 --junitxml=junit-${{ matrix.service }}.xml
+      - uses: actions/upload-artifact@v4
+        with: { name: junit-${{ matrix.service }}, path: junit-${{ matrix.service }}.xml }
+
+  # ── 3. SECURITY SCANS ──────────────────────────────────────
+  sast:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: SonarQube Scan
+        uses: sonarsource/sonarqube-scan-action@master
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      - name: Wait for Quality Gate
+        uses: sonarsource/sonarqube-quality-gate-action@master
+        timeout-minutes: 5
+        env: { SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }} }
+
+  container-scan:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [auth, user, payments, notifications]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: docker build -f infrastructure/docker/Dockerfile.service --build-arg SERVICE=${{ matrix.service }} -t corebase/${{ matrix.service }}:ci .
+      - name: Trivy scan (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: corebase/${{ matrix.service }}:ci
+          format: sarif
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+          output: trivy-${{ matrix.service }}.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with: { sarif_file: trivy-${{ matrix.service }}.sarif }
+
+  # ── 4. DOCKERIZE & PUSH ────────────────────────────────────
+  dockerize:
+    needs: [sast, container-scan]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [auth, user, payments, notifications]
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::000000000000:role/orbit-ci
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Build & push
+        uses: docker/build-push-action@v5
+        with:
+          file: infrastructure/docker/Dockerfile.service
+          build-args: SERVICE=${{ matrix.service }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.service }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ matrix.service }}:latest
+          provenance: true
+          sbom: true
+      - name: Cosign sign
+        uses: sigstore/cosign-installer@v3
+      - run: cosign sign --yes ${{ env.REGISTRY }}/${{ matrix.service }}:${{ github.sha }}
+
+  # ── 5. DEPLOY (canary → full) ──────────────────────────────
+  deploy-staging:
+    needs: dockerize
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+      - run: |
+          aws eks update-kubeconfig --name corebase-staging --region $AWS_REGION
+          kubectl set image -n corebase deployment/auth auth=${{ env.REGISTRY }}/auth:${{ github.sha }}
+          kubectl rollout status -n corebase deployment/auth --timeout=5m
+
+  smoke-test-staging:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run k6 smoke
+        uses: grafana/k6-action@v0.3.1
+        with: { filename: infrastructure/load-test/smoke.js }
+
+  chaos-staging:
+    needs: smoke-test-staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: kubectl apply -f infrastructure/chaos/pod-kill.yaml -n corebase-staging
+      - run: sleep 120 && kubectl delete -f infrastructure/chaos/pod-kill.yaml -n corebase-staging
+
+  deploy-prod:
+    needs: chaos-staging
+    runs-on: ubuntu-latest
+    environment: production   # manual approval gate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Canary rollout via Argo Rollouts
+        run: |
+          aws eks update-kubeconfig --name corebase-prod
+          kubectl argo rollouts set image -n corebase payments payments=${{ env.REGISTRY }}/payments:${{ github.sha }}
+          kubectl argo rollouts promote -n corebase payments
+          kubectl argo rollouts status  -n corebase payments --watch --timeout=30m
+
+  # ── Auto-rollback if prod unhealthy ────────────────────────
+  rollback-on-failure:
+    needs: deploy-prod
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - run: kubectl argo rollouts abort -n corebase payments
+      - run: kubectl argo rollouts undo  -n corebase payments
+      - name: Slack alert
+        uses: slackapi/slack-github-action@v1
+        with:
+          payload: '{"text":":rotating_light: ROLLBACK — payments deployment aborted on ${{ github.sha }}"}'
+          webhook-url: ${{ secrets.SLACK_ONCALL }}

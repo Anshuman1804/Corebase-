@@ -1,0 +1,13 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: payments-pod-kill
+  namespace: corebase
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces: [corebase]
+    labelSelectors: { app: payments }
+  scheduler:
+    cron: "@every 10m"

@@ -1,0 +1,76 @@
+{
+  "theme": "DARK",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) + Tokyo Night / Terminal",
+  "typography": {
+    "heading_font": "Cabinet Grotesk",
+    "body_font": "Satoshi",
+    "mono_font": "JetBrains Mono",
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tighter",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight",
+      "h3": "text-xl sm:text-2xl tracking-tight",
+      "h4": "text-lg sm:text-xl",
+      "body": "text-sm",
+      "code": "text-xs font-mono",
+      "label": "text-[10px] uppercase tracking-[0.2em]"
+    }
+  },
+  "colors": {
+    "background": "#1A1B26",
+    "surface": "#24283B",
+    "surface_hover": "#292E42",
+    "border": "#414868",
+    "text_primary": "#C0CAF5",
+    "text_secondary": "#565F89",
+    "text_muted": "#565F89",
+    "accent_primary": "#7AA2F7",
+    "accent_secondary": "#FF9E64",
+    "success": "#9ECE6A",
+    "danger": "#F7768E",
+    "warning": "#E0AF68"
+  },
+  "layout_spacing": {
+    "grid_mode": "MODE B: THE CONTROL ROOM GRID",
+    "container_padding": "p-4 md:p-6",
+    "gap": "gap-4",
+    "radius": "rounded-none md:rounded-sm"
+  },
+  "surface_strategy": {
+    "cards": "bg-[#24283B] border border-[#414868] shadow-sm",
+    "header": "bg-[#1A1B26]/80 backdrop-blur-xl border-b border-[#414868]",
+    "terminal": "bg-[#16161E] border border-[#414868] font-mono text-[#7AA2F7]"
+  },
+  "components": {
+    "buttons": "bg-[#7AA2F7] text-[#1A1B26] hover:bg-[#7AA2F7]/90 font-medium px-4 py-2 text-sm transition-colors",
+    "metrics_card": "flex flex-col gap-2 p-4 border border-[#414868] bg-[#24283B]",
+    "status_pill": "inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] uppercase tracking-wider font-mono bg-[#1A1B26] border",
+    "pipeline_node": "border border-[#414868] bg-[#24283B] p-3 flex flex-col gap-1 items-center justify-center text-xs font-mono transition-all data-[state=active]:border-[#7AA2F7] data-[state=active]:shadow-[0_0_15px_rgba(122,162,247,0.2)]"
+  },
+  "motion": {
+    "hover": "transition-all duration-200 ease-out",
+    "data_stream": "animate-pulse",
+    "pipeline_flow": "animate-[flow_2s_linear_infinite]"
+  },
+  "media": {
+    "image_urls": {
+      "user_avatar": {
+        "url": "https://images.unsplash.com/photo-1670254147326-05ef9b7de76f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDV8MHwxfHNlYXJjaHwyfHxkZXZlbG9wZXIlMjBwb3J0cmFpdCUyMGRhcmt8ZW58MHx8fHwxNzc3NTM2Njc3fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Avatar for the logged-in admin user"
+      },
+      "tech_background": {
+        "url": "https://images.pexels.com/photos/26954236/pexels-photo-26954236.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Subtle hexagonal grid pattern for terminal or empty states"
+      }
+    }
+  },
+  "icons_library": "@phosphor-icons/react",
+  "instructions_to_main_agent": [
+    "Use Phosphor Icons (duotone or regular) for all iconography.",
+    "Implement the 'Control Room' grid layout for the dashboard. Use explicit borders and minimize border radius.",
+    "Data visualization charts should use the defined accent colors (Cyan, Amber, Green, Red) on transparent or surface backgrounds.",
+    "Add 'data-testid' attributes to all interactive elements for testing.",
+    "Avoid generic Tailwind shadows; use 1px borders to define surfaces.",
+    "Do NOT use pure #000000 for backgrounds; stick to the provided #1A1B26 Tokyo Night base.",
+    "For the Architecture Overview, consider using React Flow or custom HTML/SVG with animated path borders."
+  ]
+}

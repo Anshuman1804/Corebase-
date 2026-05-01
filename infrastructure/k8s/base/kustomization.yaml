@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: corebase
+resources:
+  - namespace.yaml
+  - deployment-auth.yaml
+  - hpa.yaml
+  - rollout.yaml
+  - networkpolicy.yaml
+  - ingress.yaml
+commonLabels:
+  managed-by: kustomize
+  platform: corebase

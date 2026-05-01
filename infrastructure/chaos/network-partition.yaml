@@ -1,0 +1,18 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: payments-partition
+  namespace: corebase
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces: [corebase]
+    labelSelectors: { app: payments }
+  direction: both
+  target:
+    mode: all
+    selector:
+      namespaces: [corebase]
+      labelSelectors: { app: user }
+  duration: "2m"
